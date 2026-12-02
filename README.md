@@ -24,6 +24,16 @@ class machines (GB10, arm64) and without internet at the venue.
 - **An operator page** that runs all of it from a laptop, and a **preflight page** that says
   whether both machines are ready and what to do if not.
 
+![The operator page while a talk is running](docs/img/operator.png)
+
+The operator page during a talk. Left: the talk, the recognition settings and what the audience
+display shows. Middle: the transcript with the other language under each sentence, then the
+pictures from the second machine, minute by minute. Right: both microphones, the delay from sound
+to text, and the models of both machines. The pictures in this file come from the simulator that
+is built into the pages (see [Looking at the pages without the machines](#looking-at-the-pages-without-the-machines)):
+the sentences are samples, the names are made up, and the small pictures are placeholders the
+simulator draws itself.
+
 ## Architecture
 
 Two services, one per machine, and one rule between them: the story service is a client of the
@@ -346,6 +356,44 @@ calls them Spark 1 and Spark 2. The run sheet is [docs/DEMO.md](docs/DEMO.md).
   the slide, `?` all keys.
 - Picture styles: `editorial`, `ink`, `papercraft`, `riso`, `watercolour`, `blueprint`, more in
   the `[styles]` table of `config/event.toml`. Each talk names the style it starts in.
+
+### What the operator sees
+
+A transmitter that falls silent, a microphone that clips, a receiver that is unplugged,
+recognition that falls behind, a second machine that stops reporting: each comes to the top of
+the page, with what to do about it.
+
+![The alarm bar at the top of the operator page](docs/img/operator-alarms.png)
+
+The slide across the talks is read by a person before the audience sees it. The **Synthesis**
+panel (left and middle: one panel, shown in two parts) has the row that puts the slide on the
+audience display and has it read out, and under it every line of the slide with a **hide** link:
+the three points of each talk, then each conclusion under the grounds it rests on, the reserve
+that moves up when a conclusion is hidden, and what the checks turned down. The **Voices** panel
+(right) is the library of voices for the narration: recorded at a microphone or uploaded, each
+with its reference and a sample in both languages to listen to, and a draft is reviewed before
+it can be selected.
+
+<p>
+  <img src="docs/img/operator-synthesis-talks.png" width="32%" align="top" alt="Synthesis panel: the row that controls the slide, and the three points of each talk">
+  <img src="docs/img/operator-synthesis-points.png" width="32%" align="top" alt="Synthesis panel: the conclusions under their grounds, the reserve, and what the checks turned down">
+  <img src="docs/img/operator-voices.png" width="32%" align="top" alt="Voices panel: two voices that are ready, a draft to review, one that failed and one that is being cloned">
+</p>
+
+### Looking at the pages without the machines
+
+The pages bring their own simulator. With the service running, add `?demo=1` to an address, for
+instance `http://192.168.77.1:8080/operator?demo=1`. Without it, a static file server is enough:
+
+```
+python3 -m http.server 8000 --bind 127.0.0.1 --directory src/livetx/web
+```
+
+Then open `http://localhost:8000/operator.html?demo=1&demo_prefill=1&demo_images=1`; the audience
+view is `audience.html`, with the same parameters. The simulator plays sample sentences, draws a
+placeholder for every minute's picture and answers the buttons itself. The head of
+`src/livetx/web/static/js/demo.js` lists everything it can show. The pictures in this file were
+taken this way.
 
 ## Data
 
