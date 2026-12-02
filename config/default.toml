@@ -1,0 +1,57 @@
+# Default configuration. Override single values in config/local.toml (gitignored)
+# or point LIVETX_CONFIG at another file. Paths are relative to the repo root.
+
+[server]
+host = "127.0.0.1"          # set to "0.0.0.0" or an interface address to expose it
+port = 8080
+
+[audio]
+source = "alsa"             # "alsa" (live microphones) or "file" (replay)
+device = "hw:CARD=Rx,DEV=0" # DJI Wireless Mic Rx; name survives replug, card number does not
+sample_rate = 48000         # native format of the receiver
+channels = 2
+sample_format = "S24_3LE"
+file = ""                   # WAV/FLAC/MP3 for source = "file"
+file_speed = 1.0            # 1.0 = real time
+file_loop = false
+record = true               # raw FLAC of every session
+record_rotate_min = 15
+silence_alarm_s = 10        # alarm if a channel stays below silence_dbfs this long
+silence_dbfs = -75.0        # below room noise (-68 dBFS measured); a muted/absent transmitter is digital zero
+clip_dbfs = -0.5            # a sample at or above this counts as clipped
+
+[speakers]
+names = ["Speaker 1", "Speaker 2"]   # one per channel, editable in the operator view
+
+[asr]
+streaming_model = "models/nemotron-3.5-asr-streaming-0.6b/nemotron-3.5-asr-streaming-0.6b.nemo"
+language = "auto"           # live text: "de" / "en" pin it; "auto" follows the language identified per microphone. Finished text is in the spoken language either way. Switchable live
+chunk_ms = 320              # 320, 560 or 1120; switchable live. 320 measured fastest with no accuracy loss
+final_model = "canary-1b-v2" # offline model that re-transcribes each closed segment; "none" = streaming text is final; also "parakeet-tdt-0.6b-v3"
+vocab = "config/vocab.txt"
+boost_alpha = 1.0           # strength of phrase boosting, 0 disables
+swiss_spelling = true       # ß -> ss in display and exports
+translate = true            # the final model (canary only) also writes each segment in the other language, German <-> English; the audience display can show that (display language on the operator page)
+
+[segment]
+vad_threshold = 0.5
+min_silence_ms = 500        # pause that closes a segment
+sentence_cut_s = 3.0        # once a segment is this long, close it at each confirmed sentence end, pause or not
+hard_max_s = 20.0           # cut unconditionally
+stream_idle_s = 2.0         # silence after which the live recogniser stream is closed; shorter pauses keep its context
+stream_pre_roll_ms = 1000   # room sound fed to a new stream before the speech starts (a stream that starts on a word garbles it)
+pad_ms = 200                # audio padding around a segment for the final pass
+crosstalk_margin_db = 6.0   # one microphone speaks at a time: it keeps the floor while it is within this margin of the loudest one (loudness over 0.3 s), see Floor in engine.py
+
+[storage]
+data_dir = "data"
+timezone = "Europe/Zurich"
+minute_grace_s = 3.0        # wait this long after a full minute for late finals
+minute_hard_grace_s = 15.0  # then close the minute regardless
+
+[event]
+programme = "config/event.toml"   # the talks of the event (optional file; see config/event.example.toml)
+
+[stage]
+# Images, summary and narration pushed by the story service (docs/INTERFACE.md).
+token = ""                  # if set, its write endpoints require the header "X-Stage-Token: <token>". Required as soon as [server] host is not localhost

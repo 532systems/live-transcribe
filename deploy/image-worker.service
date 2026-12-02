@@ -1,0 +1,22 @@
+# Image worker of the story service: keeps the image model loaded, serves POST /generate on
+# 127.0.0.1 (port of [image] url in config/story.toml). systemd --user unit; see livestory.service
+# for how to install it.
+
+[Unit]
+Description=livestory image worker (image model behind a localhost HTTP API)
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/dev/live-transcribe
+Environment=PYTHONPATH=%h/dev/live-transcribe/src
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HUB_OFFLINE=1
+Environment=TRANSFORMERS_OFFLINE=1
+ExecStart=%h/dev/live-transcribe/.venv-story/bin/python -m livestory.workers.image
+Restart=always
+RestartSec=2
+# loading a large model can take minutes; the worker answers /health with "loading" meanwhile
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=default.target

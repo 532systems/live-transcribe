@@ -1,0 +1,86 @@
+/* Shared foundation: font, colour tokens, reset.
+   One typeface (Inter, bundled), near-black and white, one accent. */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("/static/fonts/InterVariable.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light;
+  --bg: #fafaf8;        /* paper */
+  --ink: #121211;       /* text, strong rules */
+  --ink-2: #5a5a56;     /* secondary text */
+  --ink-3: #8c8c87;     /* tertiary text, open partials */
+  --rule: #d6d6d0;      /* hairlines */
+  --fill: #ecece7;      /* quiet surfaces: meter tracks, hover */
+  --fill-2: #d9d9d3;    /* filled tiles */
+  --accent: #da291c;    /* the one accent: live, current minute, alarms */
+  --on-accent: #ffffff;
+  --font: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f0f0e;
+  --ink: #f1f1ec;
+  --ink-2: #a6a6a1;
+  --ink-3: #74746f;
+  --rule: #31312f;
+  --fill: #1c1c1a;
+  --fill-2: #333331;
+  --accent: #ff4d33;
+  --on-accent: #0f0f0e;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-optical-sizing: auto;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum", "case";
+}
+
+/* No transitions while the first state is being drawn. */
+.booting *,
+.booting *::before,
+.booting *::after {
+  transition: none !important;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

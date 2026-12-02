@@ -1,0 +1,30 @@
+# Transcription service on the first machine. systemd --user unit, installed by scripts/demo.sh setup:
+#
+#   scripts/demo.sh setup transcribe      copies the units to ~/.config/systemd/user and enables them
+#   sudo scripts/demo_root_setup.sh       once: lets them start at power-on without a login
+#   scripts/demo.sh up | down | check
+#   journalctl --user -u livetx -f
+#
+# Address and stage token are set in config/local.toml ([server] host, [stage] token). Nothing here
+# may reach for the network: the models are read from the local caches.
+
+[Unit]
+Description=livetx: live transcription, dashboards
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/dev/live-transcribe
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HUB_OFFLINE=1
+Environment=TRANSFORMERS_OFFLINE=1
+Environment=HF_DATASETS_OFFLINE=1
+Environment=HF_HUB_DISABLE_TELEMETRY=1
+Environment=WANDB_MODE=disabled
+UnsetEnvironment=RANK ONE_LOGGER_EXPORTER_CONFIG_PATH
+ExecStart=%h/dev/live-transcribe/.venv/bin/python -m livetx
+Restart=always
+RestartSec=2
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

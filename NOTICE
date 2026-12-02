@@ -1,0 +1,11 @@
+live-transcribe
+Copyright 2026 532 Systems GmbH
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository bundles the Inter typeface (src/livetx/web/static/fonts/InterVariable.woff2),
+Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter), licensed under the
+SIL Open Font License, Version 1.1 (src/livetx/web/static/fonts/Inter-LICENSE.txt).
+
+The speech, language, image and voice models this software runs are not part of this repository.
+Each is obtained from its publisher under its own licence.

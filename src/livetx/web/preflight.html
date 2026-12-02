@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en" class="preflight">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Preflight – Live transcription</title>
+  <script>
+    // Theme as on the operator page: ?theme=, else the last choice made there, else the system setting.
+    (function () {
+      var t = new URLSearchParams(location.search).get('theme');
+      if (t !== 'dark' && t !== 'light') {
+        try { t = localStorage.getItem('livetx-operator-theme'); } catch (e) { t = null; }
+      }
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <style>
+    /* Preflight: one page that says whether both machines are ready. Read on a laptop at arm's
+       length, so everything is large; the tokens are those of app.css, the one accent means "not good". */
+    html.preflight { font-size: 16px; }
+    body { font-size: 17px; line-height: 24px; transition: none; }
+    .page { --pad: 28px; max-width: 1560px; margin: 0 auto; padding: 0 var(--pad) 40px; }
+
+    .bar {
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+      padding: 18px 0 12px; border-bottom: 2px solid var(--ink);
+    }
+    .brand { font-size: 18px; font-weight: 650; }
+    .brand-sub { color: var(--ink-2); }
+    .bar nav { display: flex; gap: 8px; }
+    .bar nav a {
+      display: inline-flex; align-items: center; height: 34px; padding: 0 12px;
+      border: 1px solid var(--ink); color: var(--ink); font-weight: 550; text-decoration: none;
+    }
+    .bar nav a:hover { background: var(--fill); }
+    .bar nav a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+    .banner {
+      display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 32px;
+      margin: 16px 0 4px; padding: 16px 28px 18px;
+      background: var(--fill); color: var(--ink-2);
+    }
+    .banner h1 { margin: 0; font-size: 60px; line-height: 64px; font-weight: 700; letter-spacing: -0.02em; }
+    .banner .sub { font-size: 20px; line-height: 28px; font-weight: 550; }
+    .banner .when { font-size: 17px; line-height: 24px; text-align: right; margin-left: auto; }
+    .banner.ready { background: var(--ink); color: var(--bg); }
+    .banner.bad { background: var(--accent); color: var(--on-accent); }
+
+    .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 40px; }
+    @media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+    .machine h2 {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+      margin: 16px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink);
+      font-size: 22px; line-height: 28px; font-weight: 650;
+    }
+    .machine h2 .tally { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+    .machine .host { margin: 6px 0 2px; color: var(--ink-3); font-size: 14px; line-height: 20px; }
+    .machine .none { padding: 14px 0; color: var(--ink-2); }
+
+    .row {
+      display: grid; grid-template-columns: 58px 216px minmax(0, 1fr); column-gap: 12px; align-items: baseline;
+      padding: 6px 12px 6px 14px; border-bottom: 1px solid var(--rule);
+    }
+    /* a line that is fine stays one line (the whole text is its tooltip); one that is not is shown in full */
+    .row.ok .title, .row.ok .detail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row .mark { font-size: 14px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-3); }
+    .row .title { font-weight: 600; }
+    .row .detail { color: var(--ink-2); overflow-wrap: anywhere; }
+    .row .hint { grid-column: 2 / -1; margin-top: 2px; font-weight: 600; overflow-wrap: anywhere; }
+    .row .hint::before { content: "→ "; }
+    .row.warn { color: var(--accent); box-shadow: inset 6px 0 0 var(--accent); }
+    .row.warn .mark, .row.warn .detail { color: inherit; }
+    .row.fail { background: var(--accent); color: var(--on-accent); border-bottom-color: color-mix(in srgb, var(--on-accent) 35%, transparent); }
+    .row.fail .mark, .row.fail .detail { color: inherit; }
+
+    .stale .cols { opacity: 0.4; }
+    .foot { margin-top: 24px; color: var(--ink-3); font-size: 14px; line-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="page" id="page">
+    <header class="bar">
+      <div>
+        <div class="brand">Live transcription</div>
+        <div class="brand-sub">Preflight: are both machines ready?</div>
+      </div>
+      <nav aria-label="Other pages">
+        <a href="/">Audience view</a>
+        <a href="/operator">Operator</a>
+      </nav>
+    </header>
+
+    <section class="banner" id="banner" aria-live="polite">
+      <div>
+        <h1 id="verdict">Checking…</h1>
+        <div class="sub" id="verdictSub"></div>
+      </div>
+      <div class="when num" id="when"></div>
+    </section>
+
+    <main class="cols">
+      <section class="machine" id="transcribe">
+        <h2><span>Spark 1 – transcription</span><span class="tally num"></span></h2>
+        <div class="host num"></div>
+        <div class="rows"></div>
+      </section>
+      <section class="machine" id="story">
+        <h2><span>Spark 2 – pictures, summaries, voices</span><span class="tally num"></span></h2>
+        <div class="host num"></div>
+        <div class="rows"></div>
+      </section>
+    </main>
+
+    <p class="foot">Asked again every 5 seconds. The same checks in a shell: <span class="num">scripts/demo.sh check</span></p>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      var EVERY_MS = 5000, MARK = { ok: 'OK', warn: 'WARN', fail: 'FAIL' };
+      var $ = function (id) { return document.getElementById(id); };
+      var lastOk = null;            // Date of the last answer
+      var failing = false;
+
+      function el(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text != null) n.textContent = text;
+        return n;
+      }
+      function clock(d) { return d.toLocaleTimeString('de-CH', { hour12: false }); }
+      function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+      function count(report, status) {
+        return report ? report.checks.filter(function (c) { return c.status === status; }).length : 0;
+      }
+
+      function machine(id, report, absent) {
+        var box = $(id), rows = box.querySelector('.rows');
+        rows.replaceChildren();
+        box.querySelector('.tally').textContent = report
+          ? [plural(count(report, 'fail'), 'problem'), plural(count(report, 'warn'), 'warning'), count(report, 'ok') + ' ok'].join(' · ')
+          : '';
+        box.querySelector('.host').textContent = report
+          ? [report.host, report.wall ? 'checked ' + String(report.wall).slice(11, 19) : ''].filter(Boolean).join(' · ')
+          : '';
+        if (!report) {
+          rows.append(el('div', 'none', absent));
+          return;
+        }
+        report.checks.forEach(function (c) {
+          var row = el('div', 'row ' + (MARK[c.status] ? c.status : 'fail'));
+          row.append(el('span', 'mark', MARK[c.status] || '?'), el('span', 'title', c.title), el('span', 'detail', c.detail));
+          if (c.status === 'ok') row.title = c.title + ': ' + c.detail;
+          if (c.status !== 'ok' && c.hint) row.append(el('span', 'hint', c.hint));
+          rows.append(row);
+        });
+      }
+
+      function verdict(body) {
+        var one = body.transcribe, two = body.story;
+        var fails = count(one, 'fail') + count(two, 'fail'), warns = count(one, 'warn') + count(two, 'warn');
+        var beat = one.checks.find(function (c) { return c.key === 'story_heartbeat'; });
+        var absent = !!beat && beat.status === 'fail' && !two;       // Spark 1 hears nothing from Spark 2
+        var banner = $('banner');
+        banner.className = 'banner ' + (fails ? 'bad' : 'ready');
+        if (!fails) {
+          $('verdict').textContent = 'READY';
+          $('verdictSub').textContent = warns ? plural(warns, 'warning') : 'Both machines are in the proper state.';
+        } else if (absent) {
+          $('verdict').textContent = 'Spark 2 not connected';
+          $('verdictSub').textContent = 'Is it powered on and in the demo Wi-Fi?' + (fails > 1 ? ' And ' + plural(fails - 1, 'other problem') + ' below.' : '');
+        } else {
+          $('verdict').textContent = 'NOT READY — ' + plural(fails, 'problem');
+          $('verdictSub').textContent = warns ? 'and ' + plural(warns, 'warning') : '';
+        }
+        document.title = (fails ? 'NOT READY' : 'READY') + ' – Preflight';
+        machine('transcribe', one, '');
+        machine('story', two, absent ? 'Not connected: no checks from this machine.'
+          : 'Connected, but it sends no checks of its own (it runs older code, or its first report is still on the way).');
+      }
+
+      function stamp() {
+        var page = $('page');
+        page.classList.toggle('stale', failing);
+        if (!lastOk) {
+          $('when').textContent = failing ? '' : 'asking…';
+          return;
+        }
+        var age = Math.round((Date.now() - lastOk.getTime()) / 1000);
+        $('when').textContent = 'Last answer ' + clock(lastOk) + (failing ? ' (' + age + ' s ago)' : '');
+      }
+
+      function lost() {
+        failing = true;
+        $('banner').className = 'banner bad';
+        $('verdict').textContent = 'Connection lost';
+        $('verdictSub').textContent = 'Spark 1 does not answer. Is the laptop in the demo Wi-Fi? Is Spark 1 powered on? Trying again every 5 seconds.';
+        document.title = 'CONNECTION LOST – Preflight';
+        stamp();
+      }
+
+      function ask() {
+        var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 4500);
+        fetch('/api/preflight', { cache: 'no-store', signal: ctl.signal })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (body) {
+            if (!body || !body.transcribe || !Array.isArray(body.transcribe.checks)) throw new Error('unexpected answer');
+            if (body.story && !Array.isArray(body.story.checks)) body.story = null;
+            failing = false;
+            lastOk = new Date();
+            verdict(body);
+            stamp();
+          })
+          .catch(lost)
+          .finally(function () { clearTimeout(timer); setTimeout(ask, EVERY_MS); });
+      }
+
+      setInterval(stamp, 1000);
+      ask();
+    })();
+  </script>
+</body>
+</html>

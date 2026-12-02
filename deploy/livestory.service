@@ -1,0 +1,28 @@
+# Story service (orchestrator) on the second machine. systemd --user unit, installed by scripts/demo.sh setup:
+#
+#   scripts/demo.sh setup story           copies the units to ~/.config/systemd/user and enables them
+#   sudo scripts/demo_root_setup.sh       once: lets them start at power-on without a login
+#   scripts/demo.sh up | down | check
+#   journalctl --user -u livestory -f
+#
+# Address and token of the transcription service are set in config/story.local.toml ([spark1]).
+# The orchestrator does not wait for the two model processes: it reports them as "loading" or
+# "down" in its heartbeat and works as soon as they answer.
+
+[Unit]
+Description=livestory: pictures and summaries for the live transcript
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/dev/live-transcribe
+Environment=PYTHONPATH=%h/dev/live-transcribe/src
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HUB_OFFLINE=1
+Environment=TRANSFORMERS_OFFLINE=1
+ExecStart=%h/dev/live-transcribe/.venv-story/bin/python -m livestory
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

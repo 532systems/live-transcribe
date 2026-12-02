@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" class="audience booting">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live transcript</title>
+  <script>
+    // Theme before first paint: ?theme=dark|light overrides the server setting.
+    (function () {
+      var t = new URLSearchParams(location.search).get('theme');
+      document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
+    })();
+  </script>
+  <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/audience.css">
+  <script type="module" src="/static/js/audience.js"></script>
+</head>
+<body>
+  <div class="stage" id="stage" data-mode="live" data-layout="strip">
+    <header class="head">
+      <div class="head-status" id="status"><span class="mark" id="mark"></span><span id="statusText"></span></div>
+      <div class="head-title" id="title"></div>
+      <div class="head-clock num" id="clock">00:00</div>
+    </header>
+
+    <main class="transcript" id="transcript">
+      <div class="viewport" id="viewport">
+        <div class="flow" id="flow"></div>
+      </div>
+      <div class="notice" id="notice" hidden><p id="noticeText"></p></div>
+    </main>
+
+    <!-- live, layout "split": the latest picture, large -->
+    <aside class="picture" id="picture">
+      <div class="frame" id="frame"></div>
+      <div class="pic-label"><span class="pic-n num" id="picN"></span><span class="pic-t num" id="picT"></span></div>
+      <p class="pic-caption" id="picCaption"></p>
+    </aside>
+
+    <!-- mode "story": the illustrated summary after a talk -->
+    <section class="story" id="story">
+      <div class="story-text">
+        <div class="story-kicker" id="storyKicker"></div>
+        <!-- one .version per language of the summary (title and text), side by side -->
+        <div class="story-versions" id="storyVersions"></div>
+        <button type="button" class="story-sound" id="storySound" hidden><span class="mark"></span><span id="storySoundText"></span></button>
+      </div>
+      <div class="sheet" id="sheet"></div>
+    </section>
+
+    <!-- mode "synthesis": one slide across the talks of the event, the AI's own take -->
+    <section class="synthesis" id="synthesis">
+      <div class="syn-kicker"><span class="mark"></span><span id="synKicker"></span></div>
+      <h1 class="syn-headline" id="synHeadline"></h1>
+      <div class="syn-talks" id="synTalks"></div>
+      <div class="syn-points syn-part" id="synPoints" data-part="synthesis"></div>
+      <button type="button" class="story-sound" id="synSound" hidden><span class="mark"></span><span id="synSoundText"></span></button>
+    </section>
+
+    <!-- mode "standby": between talks -->
+    <section class="standby" id="standby">
+      <h1 class="standby-title" id="standbyTitle"></h1>
+    </section>
+
+    <footer class="minutes">
+      <div class="strip" id="strip">
+        <div class="track" id="track"></div>
+      </div>
+    </footer>
+  </div>
+  <audio id="narration" preload="auto"></audio>
+  <div id="blank" class="blank" hidden></div>
+</body>
+</html>

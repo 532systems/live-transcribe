@@ -1,0 +1,70 @@
+# Domain vocabulary, one term per line.
+#
+#   Term
+#   Term | misrecognition 1, misrecognition 2
+#
+# Every term is boosted in the recogniser. Anything listed after "|" is
+# replaced by the term in the finished text (case-insensitive, whole words).
+# Misrecognitions are separated by commas, so they cannot contain one.
+# Lines starting with # are ignored.
+#
+# This list is an example, for talks on artificial intelligence and on post-quantum cryptography
+# in German and English. Replace it with the names and terms of your own event: the speakers,
+# their organisations, the products they will mention.
+#
+# Keep it short. A boosted term can displace a different word that begins the same way: with
+# "Schlüsselkapselung" in the list, the live text showed that word where "Schlüsselaustausch" was
+# spoken. Add a term when a reading test shows that the recogniser misses it, and listen for its
+# look-alikes afterwards. Never add an abbreviation that is also a word: a term is written with
+# its casing wherever it is heard, so "MIT" would rewrite every German "mit".
+
+# post-quantum cryptography
+ML-KEM | ML Kem, ML chem, MLKEM, M L KEM, Emmel Kem
+ML-DSA | ML DSA, MLDSA, M L D S A
+SLH-DSA | SLH DSA, SLHDSA, S L H D S A
+FN-DSA | FN DSA, FNDSA, F N D S A
+Kyber | Kiber
+CRYSTALS-Kyber | Crystals Kyber, Crystal Kyber
+Dilithium | Dilitium, Dilizium
+CRYSTALS-Dilithium | Crystals Dilithium, Crystal Dilithium
+SPHINCS+ | Sphincs plus, Sphinx plus, SPHINCS plus
+NIST | Nist
+RSA
+FIPS
+Diffie-Hellman | Diffie Hellman, Diffie-Hellmann, Diffi-Hellman
+lattice
+harvest now decrypt later
+Shor-Algorithmus | Shore-Algorithmus, Schor-Algorithmus, Shor Algorithmus
+Shor's algorithm | Shore's algorithm, Shors algorithm
+Grover-Algorithmus | Grover Algorithmus
+Qubit | Cubit, Kubit, Q-Bit, Qbit
+Qubits | Cubits, Kubits, Q-Bits, Qbits
+Q-Day | Q Day, Cue Day, Kju Day
+Post-Quanten-Kryptografie | Postquantenkryptografie, Post Quanten Kryptografie
+post-quantum cryptography | post quantum cryptography
+Krypto-Agilität | Krypta-Agilität, Krypta Agilität, Kryptoagilität
+crypto agility | crypta agility, crypto-agility
+Quantencomputer
+quantum computer
+Schlüsselaustausch
+key exchange
+Gitterprobleme
+gitterbasierte Kryptografie
+Hashfunktionen | Hash-Funktionen, Hasch-Funktionen
+quantensicher | quanten-sicher
+Perfect Forward Secrecy
+
+# artificial intelligence
+LLM | L.L.M., L L M
+LLMs | L L Ms
+Jailbreak | Jail Break
+Jailbreaks | Jail Breaks
+KI-Agenten | KI Agenten
+agentic AI | agentic A.I.
+Foundation Models | Foundation-Modelle
+Retrieval-Augmented Generation | retrieval augmented generation
+Hugging Face | Huggingface
+
+# hardware
+DGX Spark | DGX-Spark, DGX spark, DJX Spark
+NVIDIA | Nvidia, Invidia, En-Vidia

@@ -1,0 +1,14 @@
+# Writes a timeline of each boot to data/logs/demo_boot.log: what became ready when (scripts/demo.sh bootlog).
+# It only watches; nothing depends on it.
+
+[Unit]
+Description=timeline of the boot for the table-top demo
+
+[Service]
+Type=simple
+WorkingDirectory=%h/dev/live-transcribe
+ExecStart=%h/dev/live-transcribe/scripts/demo.sh bootlog
+Restart=no
+
+[Install]
+WantedBy=default.target

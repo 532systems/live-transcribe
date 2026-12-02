@@ -1,0 +1,21 @@
+[project]
+name = "livetx"
+version = "0.1.0"
+description = "Live transcription with pictures, summaries and a closing slide on two DGX Spark machines"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.12"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+livetx = ["web/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gpu: needs the GPU and the downloaded models"]

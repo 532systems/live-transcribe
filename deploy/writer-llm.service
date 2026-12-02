@@ -1,0 +1,25 @@
+# Second language model of the story machine: it writes the synthesis slide (vLLM, started by
+# scripts/serve_writer.sh: model, port 8084 and memory share are set there). systemd --user unit. Only
+# where config/story.local.toml names it under [synthesis] writer_url; without it the first language
+# model writes the slide as well, and so it does whenever this one does not answer.
+#
+#   cp deploy/writer-llm.service ~/.config/systemd/user/ && systemctl --user daemon-reload
+#   systemctl --user enable --now writer-llm
+#   journalctl --user -u writer-llm -f
+
+[Unit]
+Description=writing model for the synthesis slide (vLLM on 127.0.0.1:8084)
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/dev/live-transcribe
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/dev/live-transcribe/scripts/serve_writer.sh
+Restart=always
+RestartSec=5
+TimeoutStartSec=infinity
+TimeoutStopSec=30
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

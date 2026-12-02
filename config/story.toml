@@ -1,0 +1,93 @@
+# Configuration of the story service (livestory) on the second machine. Override single values in
+# config/story.local.toml (gitignored) or point LIVESTORY_CONFIG at another file. Paths are relative
+# to the repo root. A key that is not listed here is an error.
+#
+# The programme of the event (picture styles, summary languages, speaker names) is NOT in this
+# file: it is read from the transcription service, GET /api/programme (its config/event.toml).
+
+[spark1]
+url = "http://127.0.0.1:8080"   # base URL of the transcription service (livetx); in the table-top setup http://192.168.77.1:8080
+token = ""                      # its [stage] token, sent as X-Stage-Token; needed as soon as it listens beyond localhost
+watchdog_s = 10.0               # reconnect if nothing arrives for this long (it sends levels 10 times a second)
+
+[llm]
+url = "http://127.0.0.1:8081"   # the language-model server on this machine (deploy/llm.service, scripts/serve_llm.sh)
+model = ""                      # model name sent with each request: the name the server serves its model under
+temperature = 0.4               # low: the summary should state what was said, not invent
+thinking = false                # false: ask a model that has a reasoning mode to answer directly (reasoning costs most of the time budget)
+timeout_s = 60.0                # per call; a call that takes longer counts as failed
+
+[image]
+url = "http://127.0.0.1:8082"   # the image worker on this machine (deploy/image-worker.service); it listens on this port
+backend = "placeholder"         # worker backend: "placeholder" (drawn, no model), "flux3" (FLUX 3 Image Klein) or "diffusers" (FLUX.2 klein 4B)
+model_path = ""                 # flux3: the repository id "black-forest-labs/flux-3-image-klein" (read from the local hub cache); diffusers: folder of the model, e.g. "models/FLUX.2-klein-4B"
+model_name = "placeholder"      # shown with each picture in the operator view
+width = 1024                    # picture size in pixels; the dashboards expect 4:3
+height = 768
+steps = 4                       # inference steps (FLUX 3 Image Klein: 16; FLUX.2 klein 4B: 4)
+guidance = 1.0                  # guidance scale (FLUX.2 klein 4B: 1.0; FLUX 3 has none and ignores it)
+timeout_s = 60.0                # per picture
+
+[minutes]
+min_words = 15                  # a minute with fewer words gets no picture; its tile stays neutral
+deadline_s = 75.0               # a live minute whose next step would start later than this after the minute closed is given up
+scene_words = 0                 # 0: the language model describes the picture in one or two sentences (FLUX.2). 200: it writes a full scene caption of about that many words, which FLUX 3 needs
+max_tokens = 600                # limit of the answer with scene, caption and notes (a reasoning model needs room to think); about 1000 with scene_words = 200
+
+[summary]
+max_words = 160                 # target length per language for a talk of full length; the text is cut at a sentence end beyond 1.5 times the target
+max_share = 0.5                 # a short talk: the target is at most this share of the words that were spoken (58 words spoken: 29), so a summary is always shorter than its talk
+min_words = 40                  # a session with fewer spoken words gets no summary
+max_tokens = 1500               # limit of the answer per language
+max_transcript_chars = 60000    # a longer transcript is given with its middle left out (the notes cover it); about 50 minutes of speech
+
+[voice]
+# Narration of the summary in a cloned voice. Off by default. The voices are made on the operator page of the
+# transcription service (its voice library) and mirrored here; they are recordings of real people and stay
+# outside git. Which voice speaks is the operator's choice (config.voice there), not a setting in this file.
+enabled = false                 # true: the summaries are spoken in the selected voice and delivered as narrations
+url = "http://127.0.0.1:8083"   # the voice worker on this machine (deploy/voice-worker.service); it listens on this port
+backend = "placeholder"         # worker backend: "placeholder" (three tones, no model) or "qwen3tts"
+model = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"   # read from the local hub cache
+model_name = ""                 # shown in logs; default: the last part of the model id
+voices_dir = "data/voice_ref"   # mirror of the voice library: <id>/reference.wav and <id>/reference.txt per voice
+timeout_s = 180.0               # per narration
+
+[voice.say]
+# Words the voice says wrongly, each with a spelling it reads right, per language of the narration. Empty here;
+# an event's own go into config/story.local.toml, for example
+#   [voice.say.de]
+#   "Beat" = "Beeat"            # the first name, two syllables; as written, the voice reads the English word
+# Whole words as they stand in the text, capitals included. Only what the voice is given changes: what is shown
+# stays as it is. The same letters come out differently in the two languages, so try each spelling by ear.
+
+[synthesis]
+# One slide across the talks of the programme: three bullets per talk and what follows when the talks are
+# taken together (src/livestory/synthesis.py). It is made when the last talk has stopped, from the transcripts only.
+writer_url = ""                 # a second language model that writes the bullets and the headline and translates, e.g. "http://127.0.0.1:8084"; "" = the one of [llm]. With two, the model of [llm] reads the talks, looks for what follows from them and judges every line; both choose among the points that passed
+writer_model = ""               # its model name, sent with each request
+claims = 12                     # each talk is first reduced to at most this many claims, each with a quote that is looked up in the transcript (at least 3)
+bullet_words = 16               # limit of a bullet; a line beyond 1.5 times its limit is dropped, it would not fit the screen
+grounds_words = 24              # of a synthesis point: limit of its grounds, which say what one claim of each of two talks says
+point_words = 16                # of a synthesis point: limit of the conclusion the AI draws from its grounds
+argue_runs = 3                  # candidates for the synthesis are looked for this many times at once and pooled
+min_words = 120                 # a talk with fewer spoken words cannot be part of a slide
+max_transcript_chars = 60000    # a longer transcript is read with its middle left out
+timeout_s = 300.0               # per call that reads a talk or writes the slide
+
+[translate]
+# The live transcript in the language the audience display is set to (operator page, "Transcript language"):
+# every finished segment is translated from its text by the writer model of [synthesis] (the one of [llm]
+# when there is none) and delivered to the transcription service. src/livestory/translate.py
+enabled = true
+timeout_s = 6.0                 # per segment; the pages show the transcription service's own translation after 3.5 s
+max_age_s = 8.0                 # a segment that has waited this long is not translated any more
+context = 4                     # segments before it that the model is shown with their translation
+max_tokens = 220
+temperature = 0.1
+
+[storage]
+data_dir = "data/story"         # jobs.jsonl per session: what was done, with prompts, notes and timings
+
+[heartbeat]
+interval_s = 5.0                # POST /api/stage/status this often; the operator view raises an alarm after 15 s without one

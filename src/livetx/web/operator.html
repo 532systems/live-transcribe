@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en" class="operator booting">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operator – Live transcription</title>
+  <script>
+    // Theme of this page (not the projector): ?theme=, else the last choice
+    // made with D, else the system setting.
+    (function () {
+      var t = new URLSearchParams(location.search).get('theme');
+      if (t !== 'dark' && t !== 'light') {
+        try { t = localStorage.getItem('livetx-operator-theme'); } catch (e) { t = null; }
+      }
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/operator.css">
+  <script type="module" src="/static/js/operator.js"></script>
+</head>
+<body>
+  <div class="app">
+
+    <header class="bar">
+      <div class="bar-brand">
+        <div class="brand">Live transcription</div>
+        <div class="brand-sub">Operator</div>
+      </div>
+      <div class="bar-session">
+        <div class="clock num" id="clock">00:00</div>
+        <div class="session">
+          <div class="session-state" id="sessionState"><span class="mark"></span><span id="sessionStateText">Connecting</span></div>
+          <div class="session-title" id="sessionTitle"></div>
+        </div>
+      </div>
+      <div class="bar-right">
+        <div class="conn">
+          <div class="conn-state" id="connState">Connecting</div>
+          <div class="conn-sub num" id="wallClock"></div>
+        </div>
+        <div class="bar-links">
+          <a class="btn compact" href="/preflight" title="Are both machines ready? Network, services, models, receiver">Preflight</a>
+          <button type="button" class="btn compact" id="btnHelp" title="Keyboard shortcuts">Shortcuts <kbd>?</kbd></button>
+        </div>
+      </div>
+    </header>
+
+    <section class="alarms" id="alarms" aria-live="assertive" aria-label="Alarms"></section>
+
+    <main class="grid">
+
+      <!-- ------------------------------------------------ controls -->
+      <div class="col col-controls">
+        <section class="panel">
+          <h2>Session</h2>
+          <!-- the talks of the programme (GET /api/programme), by key; hidden when there is none -->
+          <div class="pair wide" id="talkRow" hidden>
+            <span class="lbl">Talk <kbd>K</kbd></span>
+            <div class="chips" id="talks" role="group" aria-label="Talk of the programme the next session is started from"></div>
+          </div>
+          <div class="talk-names" id="talkNames" hidden></div>
+          <div class="talk-names" id="talkStyle" hidden></div>
+          <input type="text" id="inTitle" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Title of the next talk (optional)" aria-label="Title of the next talk (optional); the audience display shows it in standby when the standby title is empty">
+          <button type="button" class="btn primary wide" id="btnSession"><span id="btnSessionText">Start session</span> <kbd>S</kbd></button>
+        </section>
+
+        <section class="panel">
+          <h2>Recognition <span class="h-note">applies to new segments</span></h2>
+          <div class="pair wide">
+            <span class="lbl">Language</span>
+            <div class="choice" id="choiceLanguage" role="group" aria-label="Language">
+              <button type="button" data-value="de" title="Deutsch">de <kbd>1</kbd></button>
+              <button type="button" data-value="en" title="English">en <kbd>2</kbd></button>
+              <button type="button" data-value="auto" title="Detect per segment">auto <kbd>3</kbd></button>
+            </div>
+          </div>
+          <div class="pair wide">
+            <span class="lbl">Chunk, ms</span>
+            <div class="choice" id="choiceChunk" role="group" aria-label="Chunk size in milliseconds">
+              <button type="button" data-value="320">320 <kbd>Q</kbd></button>
+              <button type="button" data-value="560">560 <kbd>W</kbd></button>
+              <button type="button" data-value="1120">1120 <kbd>E</kbd></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Speakers <span class="h-right"><span class="h-note" id="speakerHint">Enter saves</span> <kbd>N</kbd></span></h2>
+          <div class="pair">
+            <label class="chno num" for="inSpeaker0">1</label>
+            <input type="text" id="inSpeaker0" maxlength="60" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="pair">
+            <label class="chno num" for="inSpeaker1">2</label>
+            <input type="text" id="inSpeaker1" maxlength="60" autocomplete="off" spellcheck="false">
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Bookmark</h2>
+          <div class="row">
+            <input type="text" id="inBookmark" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Label (optional)" aria-label="Bookmark label (optional)">
+            <button type="button" class="btn" id="btnBookmark">Mark <kbd>B</kbd></button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Audience display</h2>
+          <div class="choice pairs" id="choiceMode" role="group" aria-label="What the audience display shows">
+            <button type="button" data-value="live" title="Live transcript">live <kbd>7</kbd></button>
+            <button type="button" data-value="story" title="Illustrated summary of the talk">story <kbd>8</kbd></button>
+            <button type="button" data-value="standby" title="The standby title, nothing else (without one: the title of the next talk)">standby <kbd>9</kbd></button>
+            <button type="button" data-value="synthesis" title="The slide across the talks: three points per talk and what follows from the talks together (panel Synthesis)">slide <kbd>6</kbd></button>
+          </div>
+          <!-- the language of the live transcript on the audience display (config.display_language): as spoken, or
+               what was said in the other language in its translation, which comes with each finished sentence -->
+          <div class="narr-head">
+            <span class="lbl">Transcript language</span>
+            <span class="h-note">live view</span>
+          </div>
+          <div class="choice" id="choiceDisplay" role="group" aria-label="Language of the live transcript on the audience display">
+            <button type="button" data-value="" title="Every sentence in the language it was spoken in">spoken <kbd>4</kbd></button>
+            <button type="button" data-value="en" title="English: what is said in German appears in English when the sentence is finished; until then its German words stand in the lighter colour">English <kbd>5</kbd></button>
+            <button type="button" data-value="de" title="Deutsch: what is said in English appears in German when the sentence is finished">Deutsch</button>
+          </div>
+          <!-- what standby shows (config.standby_title); it starts as the name of the event in config/event.toml -->
+          <div class="narr-head">
+            <label class="lbl" for="inStandby">Standby title</label>
+            <span class="h-note" id="standbyHint">Enter saves</span>
+          </div>
+          <input type="text" id="inStandby" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Empty: the title of the next talk" title="What the audience display shows in standby. Starts as the name of the event; when empty, the title of the next talk is shown">
+          <div class="duo">
+            <button type="button" class="btn" id="btnLayout" title="Live layout: transcript only (strip) or transcript with the latest image (split)"><span>Layout <b id="layoutValue">strip</b></span> <kbd>L</kbd></button>
+            <button type="button" class="btn" id="btnImages" title="Show or suppress all images on the audience display"><span>Images <b id="imagesValue">on</b></span> <kbd>I</kbd></button>
+            <button type="button" class="btn" id="btnPartials" title="Show or hide text that is still being recognised"><span>Partials <b id="partialsValue">on</b></span> <kbd>P</kbd></button>
+            <button type="button" class="btn" id="btnTheme"><span>Theme <b id="themeValue">light</b></span> <kbd>T</kbd></button>
+          </div>
+          <button type="button" class="btn wide" id="btnHide" title="Hide the latest image on the audience display, or show it again"><span id="hideText">Hide latest</span> <kbd>H</kbd></button>
+          <div class="duo">
+            <button type="button" class="btn" id="btnBlack" aria-pressed="false" title="Audience display black, nothing else. Press again to show it again"><span>Blackout</span> <kbd>0</kbd></button>
+            <button type="button" class="btn" id="btnWhite" aria-pressed="false" title="Audience display white, nothing else. Press again to show it again"><span>Whiteout</span> <kbd>⇧0</kbd></button>
+          </div>
+          <!-- which talk all pages show while none is running: the most recent one, or an earlier one for the review -->
+          <div class="narr-head">
+            <label class="lbl" for="selReview">Talk shown</label>
+            <button type="button" class="link-btn" id="btnSessions" title="All recorded sessions; delete the ones that are not needed">Sessions…</button>
+          </div>
+          <select id="selReview" class="sel-review" title="Show an earlier talk again on all pages: its pictures, summary and narration"></select>
+          <!-- the narration of the summary, per language, in the voice picked in the Voices panel (config.voice) -->
+          <div class="narr-head">
+            <span class="lbl">Narration</span>
+            <button type="button" class="narr-voice" id="narrVoice">no voice selected</button>
+          </div>
+          <div class="duo narr">
+            <button type="button" class="btn" id="btnNarrDe" data-lang="de" aria-pressed="false"><span><i class="state"></i><span id="narrDeText">Play DE</span></span> <kbd>V</kbd></button>
+            <button type="button" class="btn" id="btnNarrEn" data-lang="en" aria-pressed="false"><span><i class="state"></i><span id="narrEnText">Play EN</span></span> <kbd>⇧V</kbd></button>
+          </div>
+        </section>
+
+        <!-- the slide across the talks of the event, made by the story machine when the last talk has stopped
+             (static/js/synthesis_panel.js). The text cannot be changed here: made again, or a line hidden. -->
+        <section class="panel" id="panelSynthesis">
+          <h2>Synthesis <span class="h-note" id="synState">–</span></h2>
+          <!-- what reaches the audience, in one place: show the slide, its language, the reading and the voice it is in -->
+          <div class="narr-head">
+            <span class="lbl">On the audience display</span>
+            <button type="button" class="narr-voice" id="synVoice">no voice selected</button>
+          </div>
+          <div class="syn-bar">
+            <button type="button" class="btn" id="btnSynShow" aria-pressed="false"><span id="synShowText">Show</span> <kbd>6</kbd></button>
+            <div class="choice pairs" id="choiceSynLang" role="group" aria-label="Language of the slide on the audience display">
+              <button type="button" data-value="de" title="The slide in German">DE</button>
+              <button type="button" data-value="en" title="The slide in English">EN</button>
+            </div>
+            <button type="button" class="btn" id="btnSynPlay"><span id="synPlayText">Play</span> <kbd>G</kbd></button>
+            <button type="button" class="btn" id="btnSynStop" title="Stop the reading on the audience display" aria-label="Stop the reading"><span>■</span></button>
+          </div>
+          <div class="duo">
+            <button type="button" class="btn" id="btnSynPreview" title="The slide in a tab of its own, whatever the audience display shows"><span>Preview</span></button>
+            <button type="button" class="btn" id="btnSynAgain" title="Have the story machine make the slide (again) from the talks of the programme"><span>Make again</span></button>
+          </div>
+          <p class="syn-note" id="synNote"></p>
+          <div class="syn-lines" id="synLines"></div>
+        </section>
+
+        <!-- the voice library (GET /api/voices, event `voices`): voices made here from a reading or a file -->
+        <section class="panel">
+          <h2>Voices <span class="h-note" id="voicesNote">use for narration</span></h2>
+          <div class="voices" id="voices" role="radiogroup" aria-label="Voice the narration is spoken in"></div>
+          <div class="duo">
+            <button type="button" class="btn" id="btnVoiceRecord" title="Make a voice from a reading through one of the microphones"><span>Record a voice…</span></button>
+            <button type="button" class="btn" id="btnVoiceUpload" title="Make a voice from an audio or video file"><span>Upload a file…</span></button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Export <kbd>X</kbd></h2>
+          <div class="choice four" id="exportButtons">
+            <button type="button" data-fmt="md">md</button>
+            <button type="button" data-fmt="srt">srt</button>
+            <button type="button" data-fmt="vtt">vtt</button>
+            <button type="button" data-fmt="json">json</button>
+          </div>
+          <button type="button" class="btn wide" id="btnExportAll" title="One zip file with the transcript in all formats, the pictures and the narrations of the talk shown">Everything (.zip)</button>
+        </section>
+      </div>
+
+      <!-- ---------------------------------------------- transcript -->
+      <div class="col col-center">
+        <section class="panel panel-transcript">
+          <h2>Transcript <span class="h-note" id="transcriptNote"></span></h2>
+          <div class="thead">
+            <span>Start</span><span>Speaker</span><span>Text</span><span class="r" title="Audio-to-final latency: t_final − end">Final after</span>
+          </div>
+          <div class="tbody" id="rows" tabindex="-1"></div>
+        </section>
+        <section class="panel panel-stage">
+          <h2>Story stage <span class="h-note" id="stageNote">images, summary and narration from the second machine</span></h2>
+          <!-- the style the story stage draws the next image in (config.style); the styles come with GET /api/programme -->
+          <div class="style-row" id="styleRow" hidden>
+            <span class="lbl">Picture style <kbd>Y</kbd></span>
+            <div class="chips loose" id="styles" role="group" aria-label="Picture style of the next images"></div>
+          </div>
+          <div class="stage-row">
+            <button type="button" class="thumb-btn" id="stageThumb" title="Latest image: click to enlarge" disabled></button>
+            <div class="figures six">
+              <div class="fig" title="The newest image and whether the audience sees it">
+                <div class="fig-label">Latest image</div>
+                <div class="fig-value num" id="stLatest">–</div>
+                <div class="fig-sub" id="stLatestSub">&nbsp;</div>
+              </div>
+              <div class="fig" title="Time since the story stage last delivered or reported something">
+                <div class="fig-label">Last message</div>
+                <div class="fig-value num" id="stLast">–</div>
+                <div class="fig-sub num" id="stLastSub">&nbsp;</div>
+              </div>
+              <div class="fig" title="Images delivered for this session">
+                <div class="fig-label">Images</div>
+                <div class="fig-value num" id="stImages">–</div>
+                <div class="fig-sub num" id="stImagesSub">&nbsp;</div>
+              </div>
+              <div class="fig" title="Average generation time as reported by the story stage">
+                <div class="fig-label">Per image</div>
+                <div class="fig-value num" id="stGen">–</div>
+                <div class="fig-sub num" id="stGenSub">&nbsp;</div>
+              </div>
+              <div class="fig" title="Languages of the summary that have arrived">
+                <div class="fig-label">Summary</div>
+                <div class="fig-value" id="stSummary">–</div>
+                <div class="fig-sub num" id="stSummarySub">&nbsp;</div>
+              </div>
+              <div class="fig">
+                <div class="fig-label">Narration</div>
+                <div class="fig-value" id="stNarration">–</div>
+                <div class="fig-sub num" id="stNarrationSub">&nbsp;</div>
+              </div>
+            </div>
+          </div>
+          <!-- health the story service reports every 5 s (stage_status); its machine is in the Machines panel -->
+          <div class="stage-off" id="stageOff" hidden>
+            <div><b>Not connected</b> — the story stage has not reported yet.</div>
+            <div class="sub">Images, summary and narration arrive once it does.</div>
+          </div>
+          <div class="zones stage-health num" id="stageHealth">
+            <span title="State the story service reports: starting, idle, busy or error">Status<b id="shState">–</b></span>
+            <span>Heartbeat<b id="shBeat">–</b></span>
+            <span title="Jobs waiting on the story stage">Queue<b id="shQueue">–</b></span>
+            <span title="Language model worker (image prompts, summary): ok, loading or down">LLM<b id="shLlm">–</b></span>
+            <span title="Image model worker: ok, loading or down">Image model<b id="shImage">–</b></span>
+            <span title="Version of the story service">Version<b id="shVersion">–</b></span>
+            <span title="Time the last image prompt took">Last prompt<b id="shPrompt">–</b></span>
+            <span title="Time the last image took">Last image<b id="shPicture">–</b></span>
+            <span title="Time the last summary took">Last summary<b id="shSummary">–</b></span>
+          </div>
+        </section>
+        <div class="lists">
+          <section class="panel">
+            <h2>Bookmarks <span class="h-note num" id="bookmarkCount">0</span></h2>
+            <div class="list" id="bookmarks"></div>
+          </section>
+          <section class="panel">
+            <h2>Closed minutes <span class="h-right"><span class="h-note">click a row for its image</span> <span class="h-note num" id="minuteCount">0</span></span></h2>
+            <div class="list" id="minutes"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ------------------------------------------------- monitor -->
+      <div class="col col-monitor">
+        <section class="panel">
+          <h2>Audio <span class="h-note">dBFS</span></h2>
+          <div class="ch" id="ch0">
+            <div class="ch-head">
+              <span class="chno num">1</span>
+              <span class="ch-name"></span>
+              <button type="button" class="ch-switch" id="mic0" role="switch" aria-checked="true" title="Microphone 1 on / off. Off: nothing said into it is written, and it does not count when deciding who is speaking. It is still metered and recorded."><span class="sw">on</span> <kbd>⇧M</kbd></button>
+              <span class="ch-speech"><i></i>speech</span>
+              <span class="ch-val num"></span>
+            </div>
+            <div class="meter"><div class="rms"></div><div class="peak"></div></div>
+            <div class="ch-foot"><span class="ch-status"></span><span class="ch-peak num"></span></div>
+          </div>
+          <div class="ch" id="ch1">
+            <div class="ch-head">
+              <span class="chno num">2</span>
+              <span class="ch-name"></span>
+              <button type="button" class="ch-switch" id="mic1" role="switch" aria-checked="true" title="Microphone 2 on / off. Off: nothing said into it is written, and it does not count when deciding who is speaking. It is still metered and recorded."><span class="sw">on</span> <kbd>M</kbd></button>
+              <span class="ch-speech"><i></i>speech</span>
+              <span class="ch-val num"></span>
+            </div>
+            <div class="meter"><div class="rms"></div><div class="peak"></div></div>
+            <div class="ch-foot"><span class="ch-status"></span><span class="ch-peak num"></span></div>
+          </div>
+          <div class="scale num" aria-hidden="true">
+            <span style="left:0%">−60</span><span style="left:20%">−48</span><span style="left:40%">−36</span><span style="left:60%">−24</span><span style="left:80%">−12</span><span style="left:100%">0</span>
+          </div>
+          <dl class="kv">
+            <dt>Device</dt><dd id="devStatus">–</dd>
+            <dt>Input</dt><dd id="devDesc" class="small">–</dd>
+            <dt>Dropped audio</dt><dd class="num" id="devCounts">–</dd>
+          </dl>
+        </section>
+
+        <section class="panel">
+          <h2>Latency <span class="h-note">audio to text, median, seconds</span></h2>
+          <div class="figures">
+            <div class="fig" title="From a word being spoken to its first appearance in a partial">
+              <div class="fig-label">Partial</div>
+              <div class="fig-value num" id="latPartial">–</div>
+              <div class="fig-sub num" id="latPartialSub">p95 –</div>
+            </div>
+            <div class="fig" title="From the end of a phrase to its final text">
+              <div class="fig-label">Final</div>
+              <div class="fig-value num" id="latFinal">–</div>
+              <div class="fig-sub num" id="latFinalSub">p95 –</div>
+            </div>
+            <div class="fig" title="Real-time factor: model compute time ÷ audio time">
+              <div class="fig-label">RT factor</div>
+              <div class="fig-value num" id="rtf">–</div>
+              <div class="fig-sub num" id="rtfSub">&nbsp;</div>
+            </div>
+            <div class="fig" title="Audio captured but not yet processed">
+              <div class="fig-label">Backlog</div>
+              <div class="fig-value num" id="backlog">–</div>
+              <div class="fig-sub num" id="backlogSub">&nbsp;</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- what is loaded on which machine, what it is for and how it is doing: this machine's models
+             from the state (models.list), the second machine's from its heartbeat (stage_status.models) -->
+        <section class="panel">
+          <h2>Models <span class="h-note">loaded on each machine, and what for</span></h2>
+          <div class="models" id="models"></div>
+        </section>
+
+        <section class="panel">
+          <h2>Machines</h2>
+          <!-- one row per reading, one column per machine: this one (telemetry event, every second)
+               and the second one (telemetry of stage_status, every 5 s) -->
+          <div class="mach num" id="machines">
+            <span class="mh"></span>
+            <span class="mh" title="This machine: audio capture and speech recognition">Transcription</span>
+            <span class="mh s" id="msHead" title="The second machine: images, summary and narration">Story</span>
+            <span class="ml big" title="Highest reading of /sys/class/thermal">Hottest zone</span><b class="big" id="mtZone">–</b><b class="s big" id="msZone">–</b>
+            <span class="ml" title="The GPU sensor can read lower than the zones">GPU sensor</span><b id="mtGpu">–</b><b class="s" id="msGpu">–</b>
+            <span class="ml" title="GPU SM clock of its maximum; a falling clock under load means throttling">GPU clock, MHz</span><b id="mtClock">–</b><b class="s" id="msClock">–</b>
+            <span class="ml">GPU power</span><b id="mtPower">–</b><b class="s" id="msPower">–</b>
+            <span class="ml">GPU load</span><b id="mtUtil">–</b><b class="s" id="msUtil">–</b>
+            <span class="ml" title="Memory in use, of the total">Memory, GB</span><b id="mtMem">–</b><b class="s" id="msMem">–</b>
+            <span class="ml">Disk free</span><b id="mtDisk">–</b><b class="s" id="msDisk">–</b>
+            <span class="ml">Uptime</span><b id="mtUp">–</b><b class="s" id="msUp">–</b>
+            <span class="ml">Load, 1 min</span><b id="mtLoad">–</b><b class="s" id="msLoad">–</b>
+            <span class="ml" title="Memory of the transcription service itself">Process RSS</span><b id="mtRss">–</b><b class="s"></b>
+          </div>
+          <div class="zones-head" id="zonesHead">Zones, °C <span id="zonesLegend">transcription</span></div>
+          <div class="zones pair-zones num" id="zones"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <dialog id="dlgStop" class="dlg">
+    <h3>Stop the session?</h3>
+    <p>Open segments and the last minute are closed and the recording ends. A stopped session cannot be continued.</p>
+    <div class="dlg-actions">
+      <button type="button" class="btn danger" id="btnStopConfirm">Stop session <kbd>Enter</kbd></button>
+      <button type="button" class="btn" id="btnStopCancel">Keep running <kbd>Esc</kbd></button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgExport" class="dlg">
+    <h3>Export</h3>
+    <p id="exportWhat">Download the transcript of the current session.</p>
+    <div class="dlg-list">
+      <button type="button" class="btn wide" data-fmt="md">Markdown (.md) <kbd>1</kbd></button>
+      <button type="button" class="btn wide" data-fmt="srt">SubRip subtitles (.srt) <kbd>2</kbd></button>
+      <button type="button" class="btn wide" data-fmt="vtt">WebVTT subtitles (.vtt) <kbd>3</kbd></button>
+      <button type="button" class="btn wide" data-fmt="json">JSON (.json) <kbd>4</kbd></button>
+      <button type="button" class="btn wide" data-fmt="zip">Everything: transcript, pictures, narrations (.zip) <kbd>5</kbd></button>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="btn" data-close>Close <kbd>Esc</kbd></button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgImage" class="dlg dlg-image">
+    <h3 id="imgTitle">Minute</h3>
+    <div class="img-cols">
+      <div class="img-view" id="imgView"><span class="img-none" id="imgNone"></span></div>
+      <div class="img-side">
+        <dl class="kv" id="imgMeta"></dl>
+        <p class="img-text" id="imgText"></p>
+      </div>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="btn" id="btnImgHide"><span id="imgHideText">Hide on audience</span> <kbd>H</kbd></button>
+      <button type="button" class="btn" id="btnImgPrev" title="Previous minute">Previous <kbd>←</kbd></button>
+      <button type="button" class="btn" id="btnImgNext" title="Next minute">Next <kbd>→</kbd></button>
+      <button type="button" class="btn" data-close>Close <kbd>Esc</kbd></button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgRecord" class="dlg dlg-voice">
+    <h3>Record a voice</h3>
+    <div class="vform">
+      <div>
+        <label class="lbl" for="recName">Name of the person</label>
+        <input type="text" id="recName" maxlength="60" autocomplete="off" spellcheck="false" placeholder="First name and surname">
+      </div>
+      <div>
+        <span class="lbl">Reads</span>
+        <div class="choice" id="recText" role="group" aria-label="What the person reads">
+          <button type="button" data-value="de" title="The German reading text">Deutsch</button>
+          <button type="button" data-value="en" title="The English reading text">English</button>
+          <button type="button" data-value="free" title="No text: the person speaks freely">free speech</button>
+        </div>
+      </div>
+    </div>
+    <span class="lbl">Transmitter the person speaks into</span>
+    <div class="tx" id="recChannels" role="radiogroup" aria-label="Transmitter the person speaks into"></div>
+    <div class="reading" id="recReading"></div>
+    <label class="check"><input type="checkbox" id="recConsent"><span>This person has agreed to their voice being used here</span></label>
+    <div class="rec-line" id="recLine">
+      <span class="rec-clock num"><i></i><span id="recTime">0:00</span></span>
+      <div class="meter"><div class="rms" id="recBar"></div></div>
+      <span class="rec-limit num" id="recLimit">limit 1:00</span>
+    </div>
+    <div class="dlg-msg" id="recMsg"></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn primary" id="btnRecStart">Start recording</button>
+      <button type="button" class="btn danger" id="btnRecStop" hidden>Stop recording</button>
+      <button type="button" class="btn primary" id="btnRecAgain" hidden>Record again</button>
+      <button type="button" class="btn end" id="btnRecCancel" data-close>Cancel <kbd>Esc</kbd></button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgUpload" class="dlg dlg-upload">
+    <h3>Upload a voice</h3>
+    <p id="upWhat">An audio or video file in which one person speaks.</p>
+    <span class="lbl">File</span>
+    <input type="file" id="upFile" accept=".wav,.mp3,.m4a,.mp4" aria-label="Audio or video file">
+    <label class="lbl" for="upName">Name of the person</label>
+    <input type="text" id="upName" maxlength="60" autocomplete="off" spellcheck="false" placeholder="First name and surname">
+    <label class="check"><input type="checkbox" id="upConsent"><span>This person has agreed to their voice being used here</span></label>
+    <div class="rec-line" id="upLine">
+      <div class="meter"><div class="rms" id="upBar"></div></div>
+      <span class="rec-limit num" id="upPct">0 %</span>
+    </div>
+    <div class="dlg-msg" id="upMsg"></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn primary" id="btnUpStart">Upload</button>
+      <button type="button" class="btn primary" id="btnUpAgain" hidden>Choose another file</button>
+      <button type="button" class="btn end" id="btnUpCancel" data-close>Cancel <kbd>Esc</kbd></button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgReview" class="dlg dlg-wide">
+    <h3 id="revTitle">Review the voice</h3>
+    <p id="revWhat">A draft: listen, then keep it, record again or discard it.</p>
+    <div class="rev-row">
+      <button type="button" class="btn" id="btnRevRef"><i class="ico"></i><span>Reference clip</span></button>
+      <div class="figures" id="revFigures">
+        <div class="fig" title="Length of the reference clip that was cut from the take">
+          <div class="fig-label">Clip</div>
+          <div class="fig-value num" id="revSeconds">–</div>
+        </div>
+        <div class="fig" title="Speech in the reference clip">
+          <div class="fig-label">Speech</div>
+          <div class="fig-value num" id="revSpeech">–</div>
+        </div>
+        <div class="fig" title="Level of the clip before normalising, dBFS RMS">
+          <div class="fig-label">Level</div>
+          <div class="fig-value num" id="revLevel">–</div>
+        </div>
+        <div class="fig" id="revMatchFig" title="Share of the reading text that was heard">
+          <div class="fig-label">Match with the text</div>
+          <div class="fig-value num" id="revMatch">–</div>
+        </div>
+      </div>
+    </div>
+    <span class="lbl">Heard in the clip</span>
+    <div class="rev-text" id="revTranscript"></div>
+    <span class="lbl">Test sentences in the cloned voice</span>
+    <div class="rev-row">
+      <button type="button" class="btn" id="btnRevDe"><i class="ico"></i><span>Deutsch</span></button>
+      <button type="button" class="btn" id="btnRevEn"><i class="ico"></i><span>English</span></button>
+      <span class="rev-note" id="revNote"></span>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="btn primary" id="btnRevKeep">Keep</button>
+      <button type="button" class="btn" id="btnRevAgain">Record again</button>
+      <button type="button" class="btn" id="btnRevDiscard">Discard</button>
+      <button type="button" class="btn end" data-close title="The draft stays in the list">Close <kbd>Esc</kbd></button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgSessions" class="dlg dlg-wide">
+    <h3>Sessions</h3>
+    <p class="dlg-note">Deleting removes a session from this machine for good: transcript, recording, pictures, summary and narration.</p>
+    <ul class="sess-list" id="sessList"></ul>
+    <div class="dlg-actions">
+      <button type="button" class="btn" data-close>Close <kbd>Esc</kbd></button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgVoiceDel" class="dlg">
+    <h3>Delete this voice?</h3>
+    <p id="voiceDelWhat">The recording and its test sentences are removed. This cannot be undone.</p>
+    <div class="dlg-actions">
+      <button type="button" class="btn danger" id="btnVoiceDelConfirm">Delete voice <kbd>Enter</kbd></button>
+      <button type="button" class="btn" data-close>Keep it <kbd>Esc</kbd></button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgHelp" class="dlg dlg-wide">
+    <h3>Keyboard shortcuts</h3>
+    <div class="keys">
+      <dl>
+        <dt><kbd>S</kbd></dt><dd>Start session / stop session (asks first)</dd>
+        <dt><kbd>K</kbd></dt><dd>Next talk of the programme: sets title, speaker names and picture style of the next session</dd>
+        <dt><kbd>B</kbd></dt><dd>Bookmark the current moment</dd>
+        <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Language: Deutsch, English, auto</dd>
+        <dt><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd></dt><dd>Chunk size: 320, 560, 1120 ms</dd>
+        <dt><kbd>N</kbd></dt><dd>Edit speaker names (Enter saves)</dd>
+        <dt><kbd>M</kbd> / <kbd>⇧M</kbd></dt><dd>Microphone 2 / microphone 1 on or off (off: nothing said into it is written)</dd>
+        <dt><kbd>D</kbd></dt><dd>Light / dark theme of this page</dd>
+        <dt><kbd>X</kbd></dt><dd>Export menu, then <kbd>1</kbd>–<kbd>4</kbd> for md, srt, vtt, json</dd>
+        <dt><kbd>?</kbd></dt><dd>This list</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Close a dialog, leave a text field</dd>
+      </dl>
+      <dl>
+        <dt><kbd>7</kbd> <kbd>8</kbd> <kbd>9</kbd></dt><dd>Audience display: live transcript, story (summary), standby (the standby title only)</dd>
+        <dt><kbd>6</kbd></dt><dd>Audience display: the synthesis slide across the talks</dd>
+        <dt><kbd>4</kbd> <kbd>5</kbd></dt><dd>Live transcript on the audience display: as spoken / in English (the translation comes with each finished sentence)</dd>
+        <dt><kbd>G</kbd></dt><dd>Read the synthesis slide out in the selected voice (switches the audience display to the slide)</dd>
+        <dt><kbd>L</kbd></dt><dd>Live layout: strip (transcript only) / split (with the latest image)</dd>
+        <dt><kbd>I</kbd></dt><dd>Images on the audience display on / off</dd>
+        <dt><kbd>Y</kbd></dt><dd>Next picture style (the story stage draws the next image in it)</dd>
+        <dt><kbd>H</kbd></dt><dd>Hide the latest image on the audience display / show it again</dd>
+        <dt><kbd>0</kbd> / <kbd>⇧0</kbd></dt><dd>Blackout / whiteout of the audience display; the same key again shows it again</dd>
+        <dt><kbd>V</kbd></dt><dd>Play / stop the German narration in the selected voice (switches the audience display to story); <kbd>Shift</kbd>+<kbd>V</kbd> the English one</dd>
+        <dt><kbd>P</kbd></dt><dd>Show / hide partials on the audience display</dd>
+        <dt><kbd>T</kbd></dt><dd>Light / dark theme on the audience display</dd>
+      </dl>
+    </div>
+    <p class="dlg-note">Shortcuts are off while the cursor is in a text field. In the image preview (click a closed minute), <kbd>H</kbd> hides or shows that image and <kbd>←</kbd> <kbd>→</kbd> step through the minutes. On the audience display, <kbd>F</kbd> toggles fullscreen.</p>
+    <div class="dlg-actions">
+      <button type="button" class="btn" data-close>Close <kbd>Esc</kbd></button>
+    </div>
+  </dialog>
+</body>
+</html>

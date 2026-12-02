@@ -1,0 +1,23 @@
+# Voice worker of the story service: keeps the voice model loaded and the cloned voices ready, serves
+# POST /speak on 127.0.0.1 (port of [voice] url in config/story.toml). systemd --user unit; see
+# livestory.service for how to install it. Only install it where narration is wanted ([voice] enabled =
+# true). It starts without any voice: the voices come from the voice library of the transcription
+# service, mirrored into [voice] voices_dir (data/voice_ref/<id>/) by the story service.
+
+[Unit]
+Description=livestory voice worker (voice model behind a localhost HTTP API)
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/dev/live-transcribe
+Environment=PYTHONPATH=%h/dev/live-transcribe/src
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HUB_OFFLINE=1
+Environment=TRANSFORMERS_OFFLINE=1
+ExecStart=%h/dev/live-transcribe/.venv-voice/bin/python -m livestory.workers.voice
+Restart=always
+RestartSec=2
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,19 @@
+# environments, models, data and logs stay on the machine
+.venv/
+.venv-story/
+.venv-llm/
+.venv-voice/
+models/
+data/
+logs/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# this machine's own settings
+config/local.toml
+config/event.toml
+config/story.local.toml
+config/demo.local
+config/demo.autoconnect.saved

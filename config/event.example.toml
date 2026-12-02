@@ -1,0 +1,35 @@
+# The programme of one event. Copy to config/event.toml (not in git) and fill in.
+# The operator view offers these talks; picking one fills in its title and the names on the transmitters,
+# starting it applies its picture style.
+# The story service on the second machine reads the styles and summary languages from here
+# (through GET /api/programme), so this file exists on the transcription machine only.
+# When the last of these talks has stopped, one slide across all of them is made (docs/INTERFACE.md,
+# "Synthesis"): every talk listed here is part of it, in this order, if its session was started from it.
+
+name = "Tech Session"                 # also the standby title of the audience display until the operator types another
+host = "Fredy Muster"                 # who leads through the event with the second transmitter: the name on transmitter 2 in a talk that names one speaker ("" = none). Not one of a talk's speakers: summaries and the slide name those only
+summary_languages = ["de", "en"]      # one summary per language, shown side by side
+style = "editorial"                   # the picture style a talk starts in unless it names its own (a key, see below)
+
+# Picture styles. Six are built in and can be switched in the operator view at any time (key Y):
+#   editorial, ink, papercraft, riso, watercolour, blueprint
+# Add your own here, or reword a built-in one by using its key. Describe a look (medium, colours, texture),
+# not content; the rules "no lettering, no logos, no real people" are fixed in the story service.
+[styles]
+# brand = "fine black ink line drawing on white paper with a single blue accent colour, generous white space"
+
+[[talk]]
+key = "ai"                            # short, unique, no spaces
+title = "Keynote 1"
+speakers = ["Anna Muster"]            # who gives the talk, on transmitter 1; the host is on transmitter 2. Two names here: both transmitters, no host. The operator can change the names before the start and during the talk
+style = "watercolour"                 # this talk's pictures start in this style
+vocab = [                             # extra vocabulary, same format as config/vocab.txt
+  "Retrieval-Augmented Generation | retrieval augmented generation",
+]
+
+[[talk]]
+key = "pqc"
+title = "Keynote 2"
+speakers = ["Ben Beispiel"]
+style = "blueprint"
+vocab = []

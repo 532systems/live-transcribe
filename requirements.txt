@@ -1,0 +1,15 @@
+# Top-level runtime dependencies, pinned. Full transitive pin set: requirements.lock
+--extra-index-url https://download.pytorch.org/whl/cu130
+torch==2.14.1+cu130
+torchaudio==2.11.0+cu130
+nemo_toolkit[asr]==3.0.0
+silero-vad==6.2.3
+fastapi==0.163.1
+uvicorn[standard]==0.54.0
+soundfile==0.14.0
+soxr==1.1.0
+av==19.0.2                      # reads uploaded mp3, m4a and mp4 files for the voice library (brings its own decoders)
+numpy==2.5.5
+# dev / test
+pytest
+httpx

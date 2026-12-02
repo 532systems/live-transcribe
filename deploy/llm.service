@@ -1,0 +1,23 @@
+# Language model for the story service on the second machine (vLLM, started by scripts/serve_llm.sh:
+# model, port 8081 and memory share are set there). systemd --user unit, installed by
+# scripts/demo.sh setup story. The story service only needs an OpenAI-compatible server on
+# 127.0.0.1:8081; which one, and which model, is the script's business.
+#
+#   journalctl --user -u llm -f
+
+[Unit]
+Description=language model for livestory (vLLM on 127.0.0.1:8081)
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/dev/live-transcribe
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/dev/live-transcribe/scripts/serve_llm.sh
+Restart=always
+RestartSec=5
+TimeoutStartSec=infinity
+TimeoutStopSec=30
+KillMode=control-group
+
+[Install]
+WantedBy=default.target
